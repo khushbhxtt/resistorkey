@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ResistorKey — Color Band Calculator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --surface2:  #1e2530;
+    --border:    #2a3340;
+    --accent:    #00e5a0;
+    --accent2:   #f0a500;
+    --text:      #e6edf3;
+    --muted:     #7d8fa3;
+    --danger:    #f85149;
+  }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    padding: 24px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .logo { font-family: 'Space Mono', monospace; font-size: 1.2rem; color: var(--accent); letter-spacing: -0.02em; }
+  .logo span { color: var(--muted); }
+  .tagline { font-size: 0.8rem; color: var(--muted); font-family: 'Space Mono', monospace; letter-spacing: 0.05em; }
+
+  main { max-width: 960px; margin: 0 auto; padding: 48px 24px 80px; }
+
+  h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 700; line-height: 1.1; margin-bottom: 8px; }
+  h1 em { color: var(--accent); font-style: normal; }
+
+  .subtitle { color: var(--muted); font-size: 1rem; margin-bottom: 48px; max-width: 520px; line-height: 1.6; }
+
+  .mode-tabs { display: flex; gap: 0; margin-bottom: 40px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; width: fit-content; }
+
+  .tab-btn { padding: 12px 28px; background: var(--surface); border: none; color: var(--muted); font-family: 'Space Grotesk', sans-serif; font-size: 0.95rem; font-weight: 500; cursor: pointer; transition: all 0.2s; border-right: 1px solid var(--border); }
+  .tab-btn:last-child { border-right: none; }
+  .tab-btn.active { background: var(--accent); color: #000; font-weight: 600; }
+  .tab-btn:hover:not(.active) { background: var(--surface2); color: var(--text); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .resistor-wrap { display: flex; justify-content: center; margin-bottom: 40px; position: relative; }
+  .resistor-svg-container { width: 100%; max-width: 560px; }
+
+  .bands-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 32px; }
+
+  .band-selector { display: flex; flex-direction: column; gap: 8px; }
+  .band-label { font-family: 'Space Mono', monospace; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .band-select {
+    appearance: none; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 8px;
+    color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 0.9rem; padding: 10px 36px 10px 14px;
+    cursor: pointer; transition: border-color 0.2s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237d8fa3' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; width: 100%;
+  }
+  .band-select:focus { outline: none; border-color: var(--accent); }
+  .band-select option { background: #1e2530; }
+
+  .band-count-toggle { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+  .band-count-toggle label { font-size: 0.88rem; color: var(--muted); }
+
+  .toggle-group { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .toggle-btn { padding: 6px 16px; background: var(--surface2); border: none; color: var(--muted); font-family: 'Space Mono', monospace; font-size: 0.82rem; cursor: pointer; border-right: 1px solid var(--border); transition: all 0.15s; }
+  .toggle-btn:last-child { border-right: none; }
+  .toggle-btn.active { background: var(--surface); color: var(--accent); }
+
+  .result-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 32px; position: relative; overflow: hidden; }
+  .result-card::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(0,229,160,0.04) 0%, transparent 60%); pointer-events: none; }
+
+  .result-label { font-family: 'Space Mono', monospace; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+  .result-value { font-family: 'Space Mono', monospace; font-size: 2.2rem; font-weight: 700; color: var(--accent); line-height: 1; }
+  .result-unit { font-size: 1.2rem; color: var(--muted); margin-left: 4px; }
+  .result-meta { display: flex; gap: 24px; flex-wrap: wrap; }
+  .meta-item { display: flex; flex-direction: column; gap: 4px; }
+
+  .vtc-form { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 32px; }
+
+  @media (max-width: 520px) {
+    .vtc-form { grid-template-columns: 1fr; }
+    .bands-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+  .form-label { font-family: 'Space Mono', monospace; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .form-input { background: var(--surface2); border: 1.5px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'Space Mono', monospace; font-size: 1rem; padding: 11px 14px; transition: border-color 0.2s; width: 100%; }
+  .form-input:focus { outline: none; border-color: var(--accent); }
+  .form-input::placeholder { color: var(--muted); }
+
+  .form-select {
+    appearance: none; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 8px;
+    color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 0.95rem; padding: 11px 36px 11px 14px;
+    cursor: pointer; transition: border-color 0.2s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237d8fa3' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; width: 100%;
+  }
+  .form-select:focus { outline: none; border-color: var(--accent); }
+  .form-select option { background: #1e2530; }
+
+  .band-output { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 32px; margin-bottom: 32px; }
+  .band-output-label { font-family: 'Space Mono', monospace; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-bottom: 20px; }
+
+  .band-chips { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .band-chip { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .chip-swatch { width: 52px; height: 52px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,0.12); transition: transform 0.15s; }
+  .chip-swatch:hover { transform: scale(1.08); }
+  .chip-name { font-family: 'Space Mono', monospace; font-size: 0.68rem; color: var(--muted); text-align: center; text-transform: capitalize; }
+
+  .ref-section { margin-top: 60px; }
+  .section-title { font-family: 'Space Mono', monospace; font-size: 0.78rem; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+
+  .color-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .color-table th { background: var(--surface2); padding: 12px 16px; text-align: left; font-family: 'Space Mono', monospace; font-size: 0.7rem; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; font-weight: 400; border-bottom: 1px solid var(--border); }
+  .color-table td { padding: 11px 16px; border-bottom: 1px solid rgba(42,51,64,0.6); color: var(--text); vertical-align: middle; }
+  .color-table tr:last-child td { border-bottom: none; }
+  .color-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .swatch-cell { display: flex; align-items: center; gap: 10px; }
+  .swatch-dot { width: 22px; height: 22px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
+
+  footer { text-align: center; padding: 32px; color: var(--muted); font-size: 0.8rem; border-top: 1px solid var(--border); font-family: 'Space Mono', monospace; letter-spacing: 0.04em; }
+
+  .error-msg { color: var(--danger); font-size: 0.85rem; font-family: 'Space Mono', monospace; min-height: 20px; margin-top: 4px; }
+
+  .hero { position: relative; padding: 52px 24px 0; margin-bottom: 0; }
+  .pcb-grid { position: absolute; inset: 0; opacity: 0.03; background-image: linear-gradient(var(--accent) 1px, transparent 1px), linear-gradient(90deg, var(--accent) 1px, transparent 1px); background-size: 32px 32px; pointer-events: none; }
+  .hero-inner { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; }
+
+  @media (max-width: 600px) {
+    header { padding: 16px 20px; }
+    main { padding: 32px 16px 60px; }
+    .result-card { padding: 20px; }
+    .band-output { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="pcb-grid"></div>
+  <div class="hero-inner">
+    <header style="background:transparent; border:none; padding: 0 0 40px 0;">
+      <div class="logo">Resistor<span>Key</span></div>
+      <div class="tagline">// color band calculator</div>
+    </header>
+    <h1>Read any resistor,<br><em>instantly.</em></h1>
+    <p class="subtitle">Decode color bands into resistance values, or find the right band sequence for a given resistance. Supports 4 and 5-band resistors.</p>
+  </div>
+</div>
+
+<main>
+
+  <div class="mode-tabs">
+    <button class="tab-btn active" onclick="switchTab('ctv', event)">Colors → Resistance</button>
+    <button class="tab-btn" onclick="switchTab('vtc', event)">Resistance → Color Code</button>
+  </div>
+
+  <!-- Panel 1: Colors → Value -->
+  <div id="panel-ctv" class="panel active">
+    <div class="band-count-toggle">
+      <label>Number of bands:</label>
+      <div class="toggle-group">
+        <button class="toggle-btn active" onclick="setBands(4, this)">4</button>
+        <button class="toggle-btn" onclick="setBands(5, this)">5</button>
+      </div>
+    </div>
+
+    <div class="resistor-wrap">
+      <svg class="resistor-svg-container" viewBox="0 0 560 140" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="70" x2="100" y2="70" stroke="#7d8fa3" stroke-width="3" stroke-linecap="round"/>
+        <line x1="460" y1="70" x2="560" y2="70" stroke="#7d8fa3" stroke-width="3" stroke-linecap="round"/>
+        <rect x="100" y="28" width="360" height="86" rx="16" fill="rgba(0,0,0,0.35)"/>
+        <rect id="res-body" x="100" y="25" width="360" height="86" rx="16" fill="#c4a068"/>
+        <rect x="104" y="29" width="352" height="20" rx="10" fill="rgba(255,255,255,0.12)"/>
+        <g id="band-visuals"></g>
+        <text id="res-label" x="280" y="130" text-anchor="middle" font-family="Space Mono, monospace" font-size="11" fill="#7d8fa3"></text>
+      </svg>
+    </div>
+
+    <div class="bands-grid" id="bands-grid"></div>
+
+    <div class="result-card">
+      <div>
+        <div class="result-label">Resistance</div>
+        <div class="result-value" id="res-display">—<span class="result-unit"></span></div>
+      </div>
+      <div class="result-meta">
+        <div class="meta-item">
+          <div class="result-label">Tolerance</div>
+          <div id="tol-display" style="font-family:'Space Mono',monospace;font-size:1.1rem;color:var(--accent2)">—</div>
+        </div>
+        <div class="meta-item">
+          <div class="result-label">Range</div>
+          <div id="range-display" style="font-family:'Space Mono',monospace;font-size:0.85rem;color:var(--muted)">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 2: Value → Colors -->
+  <div id="panel-vtc" class="panel">
+    <div class="vtc-form">
+      <div class="form-group">
+        <label class="form-label">Resistance Value</label>
+        <input class="form-input" type="number" id="vtc-value" placeholder="e.g. 4700" min="1" oninput="calcVTC()">
+        <div class="error-msg" id="vtc-error"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Unit</label>
+        <select class="form-select" id="vtc-unit" onchange="calcVTC()">
+          <option value="1">Ω (Ohm)</option>
+          <option value="1000">kΩ (Kilohm)</option>
+          <option value="1000000">MΩ (Megaohm)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tolerance</label>
+        <select class="form-select" id="vtc-tol" onchange="calcVTC()">
+          <option value="brown">±1% (Brown)</option>
+          <option value="red">±2% (Red)</option>
+          <option value="green">±0.5% (Green)</option>
+          <option value="blue">±0.25% (Blue)</option>
+          <option value="violet">±0.1% (Violet)</option>
+          <option value="grey">±0.05% (Grey)</option>
+          <option value="gold" selected>±5% (Gold)</option>
+          <option value="silver">±10% (Silver)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Band Count</label>
+        <select class="form-select" id="vtc-bands" onchange="calcVTC()">
+          <option value="4">4 bands</option>
+          <option value="5" selected>5 bands</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="resistor-wrap">
+      <svg class="resistor-svg-container" viewBox="0 0 560 140" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="70" x2="100" y2="70" stroke="#7d8fa3" stroke-width="3" stroke-linecap="round"/>
+        <line x1="460" y1="70" x2="560" y2="70" stroke="#7d8fa3" stroke-width="3" stroke-linecap="round"/>
+        <rect x="100" y="28" width="360" height="86" rx="16" fill="rgba(0,0,0,0.35)"/>
+        <rect id="vtc-body" x="100" y="25" width="360" height="86" rx="16" fill="#c4a068"/>
+        <rect x="104" y="29" width="352" height="20" rx="10" fill="rgba(255,255,255,0.12)"/>
+        <g id="vtc-band-visuals"></g>
+        <text id="vtc-label" x="280" y="130" text-anchor="middle" font-family="Space Mono, monospace" font-size="11" fill="#7d8fa3"></text>
+      </svg>
+    </div>
+
+    <div class="band-output" id="vtc-output" style="display:none">
+      <div class="band-output-label">Color Bands</div>
+      <div class="band-chips" id="vtc-chips"></div>
+      <div id="vtc-result-text" style="font-family:'Space Mono',monospace;font-size:0.85rem;color:var(--muted)"></div>
+    </div>
+
+    <div id="vtc-no-result" style="color:var(--muted);font-family:'Space Mono',monospace;font-size:0.9rem;padding:20px 0;">
+      Enter a resistance value to see the color bands.
+    </div>
+  </div>
+
+  <!-- Reference Table -->
+  <div class="ref-section">
+    <div class="section-title">// Color Code Reference</div>
+    <table class="color-table">
+      <thead>
+        <tr>
+          <th>Color</th>
+          <th>Digit</th>
+          <th>Multiplier</th>
+          <th>Tolerance</th>
+        </tr>
+      </thead>
+      <tbody id="ref-table-body"></tbody>
+    </table>
+  </div>
+
+</main>
+
+<footer>
+  ResistorKey &nbsp;·&nbsp; By Khush & Khant &nbsp;·&nbsp; 4 & 5-band support
+</footer>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────────
+const BANDS = [
+  { name: 'Black',  digit: 0, mult: 1,           tol: null,     hex: '#1a1a1a' },
+  { name: 'Brown',  digit: 1, mult: 10,           tol: '±1%',    hex: '#7b3f00' },
+  { name: 'Red',    digit: 2, mult: 100,          tol: '±2%',    hex: '#c0392b' },
+  { name: 'Orange', digit: 3, mult: 1000,         tol: null,     hex: '#e67e22' },
+  { name: 'Yellow', digit: 4, mult: 10000,        tol: null,     hex: '#f1c40f' },
+  { name: 'Green',  digit: 5, mult: 100000,       tol: '±0.5%',  hex: '#27ae60' },
+  { name: 'Blue',   digit: 6, mult: 1000000,      tol: '±0.25%', hex: '#2980b9' },
+  { name: 'Violet', digit: 7, mult: 10000000,     tol: '±0.1%',  hex: '#8e44ad' },
+  { name: 'Grey',   digit: 8, mult: 100000000,    tol: '±0.05%', hex: '#7f8c8d' },
+  { name: 'White',  digit: 9, mult: 1000000000,   tol: null,     hex: '#ecf0f1' },
+  { name: 'Gold',   digit: null, mult: 0.1,       tol: '±5%',    hex: '#c9a227' },
+  { name: 'Silver', digit: null, mult: 0.01,      tol: '±10%',   hex: '#9fa8a3' },
+  { name: 'None',   digit: null, mult: null,      tol: '±20%',   hex: 'transparent' },
+];
+
+const bandByName = name => BANDS.find(b => b.name.toLowerCase() === name.toLowerCase());
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let numBands = 4;
+let selectedBands = ['brown', 'black', 'red', 'gold'];
+
+// ── SVG helpers ───────────────────────────────────────────────────────────────
+function getBandPositions(n) {
+  const bodyStart = 108, bodyEnd = 452, bodyWidth = bodyEnd - bodyStart;
+  if (n === 4) return [
+    bodyStart + bodyWidth*0.12, bodyStart + bodyWidth*0.28,
+    bodyStart + bodyWidth*0.50, bodyStart + bodyWidth*0.76
+  ];
+  return [
+    bodyStart + bodyWidth*0.10, bodyStart + bodyWidth*0.24,
+    bodyStart + bodyWidth*0.38, bodyStart + bodyWidth*0.58,
+    bodyStart + bodyWidth*0.78
+  ];
+}
+
+function renderBandsSVG(containerId, bands) {
+  const g = document.getElementById(containerId);
+  const positions = getBandPositions(bands.length);
+  g.innerHTML = '';
+  bands.forEach((name, i) => {
+    const b = bandByName(name);
+    if (!b || b.name === 'None') return;
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', positions[i] - 10);
+    rect.setAttribute('y', 25);
+    rect.setAttribute('width', 20);
+    rect.setAttribute('height', 86);
+    rect.setAttribute('fill', b.hex === 'transparent' ? 'rgba(255,255,255,0.05)' : b.hex);
+    rect.setAttribute('rx', 3);
+    rect.setAttribute('opacity', '0.92');
+    g.appendChild(rect);
+  });
+}
+
+// ── CTV band selectors ────────────────────────────────────────────────────────
+function buildBandSelectors() {
+  const grid = document.getElementById('bands-grid');
+  grid.innerHTML = '';
+  const configs = getBandConfig(numBands);
+  selectedBands = getDefaultBands(numBands);
+
+  configs.forEach((cfg, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'band-selector';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'band-label';
+    lbl.textContent = cfg.label;
+
+    const sel = document.createElement('select');
+    sel.className = 'band-select';
+    sel.id = `band-sel-${i}`;
+    sel.onchange = () => { selectedBands[i] = sel.value; calculate(); };
+
+    cfg.options.forEach(name => {
+      const b = bandByName(name);
+      const opt = document.createElement('option');
+      opt.value = name.toLowerCase();
+      opt.textContent = `  ${name}${b?.digit !== null && b?.digit !== undefined ? ' (' + b.digit + ')' : ''}`;
+      if (name.toLowerCase() === selectedBands[i]) opt.selected = true;
+      sel.appendChild(opt);
+    });
+
+    wrap.appendChild(lbl);
+    wrap.appendChild(sel);
+    grid.appendChild(wrap);
+  });
+
+  calculate();
+}
+
+function getBandConfig(n) {
+  const digitColors = BANDS.filter(b => b.digit !== null).map(b => b.name);
+  const multColors  = BANDS.filter(b => b.mult !== null).map(b => b.name);
+  const tolColors   = BANDS.filter(b => b.tol !== null).map(b => b.name);
+  if (n === 4) return [
+    { label: 'Band 1 — 1st Digit',  options: digitColors },
+    { label: 'Band 2 — 2nd Digit',  options: digitColors },
+    { label: 'Band 3 — Multiplier', options: multColors  },
+    { label: 'Band 4 — Tolerance',  options: tolColors   },
+  ];
+  return [
+    { label: 'Band 1 — 1st Digit',  options: digitColors },
+    { label: 'Band 2 — 2nd Digit',  options: digitColors },
+    { label: 'Band 3 — 3rd Digit',  options: digitColors },
+    { label: 'Band 4 — Multiplier', options: multColors  },
+    { label: 'Band 5 — Tolerance',  options: tolColors   },
+  ];
+}
+
+function getDefaultBands(n) {
+  return n === 4
+    ? ['brown','black','red','gold']
+    : ['brown','black','black','brown','gold'];
+}
+
+// ── Calculate CTV ─────────────────────────────────────────────────────────────
+function calculate() {
+  for (let i = 0; i < numBands; i++) {
+    const sel = document.getElementById(`band-sel-${i}`);
+    if (sel) selectedBands[i] = sel.value;
+  }
+
+  renderBandsSVG('band-visuals', selectedBands);
+
+  const n = numBands;
+  const digits  = n === 4 ? selectedBands.slice(0, 2) : selectedBands.slice(0, 3);
+  const multBand = selectedBands[n - 2];
+  const tolBand  = selectedBands[n - 1];
+
+  const digitValues = digits.map(d => bandByName(d)?.digit);
+  if (digitValues.some(d => d === null || d === undefined)) {
+    document.getElementById('res-display').innerHTML = '<span style="color:var(--danger)">Invalid</span>';
+    return;
+  }
+
+  let baseVal = 0;
+  digitValues.forEach(d => { baseVal = baseVal * 10 + d; });
+
+  const mult = bandByName(multBand)?.mult;
+  const tol  = bandByName(tolBand)?.tol;
+
+  if (mult === null || mult === undefined) {
+    document.getElementById('res-display').innerHTML = '<span style="color:var(--danger)">Invalid</span>';
+    return;
+  }
+
+  const resistance = baseVal * mult;
+
+  let displayVal, unit;
+  if (resistance >= 1e6)      { displayVal = +(resistance / 1e6).toPrecision(4); unit = 'MΩ'; }
+  else if (resistance >= 1e3) { displayVal = +(resistance / 1e3).toPrecision(4); unit = 'kΩ'; }
+  else                        { displayVal = +resistance.toPrecision(4);          unit = 'Ω';  }
+
+  document.getElementById('res-display').innerHTML =
+    `${displayVal}<span class="result-unit">${unit}</span>`;
+  document.getElementById('tol-display').textContent = tol || '±20%';
+
+  const tolPct = tol ? parseFloat(tol.replace(/[±%]/g,'')) / 100 : 0.2;
+  const lo = +(resistance * (1 - tolPct)).toPrecision(3);
+  const hi = +(resistance * (1 + tolPct)).toPrecision(3);
+  document.getElementById('range-display').textContent = `${fmt(lo)} – ${fmt(hi)} Ω`;
+  document.getElementById('res-label').textContent = `${displayVal} ${unit}  ${tol || '±20%'}`;
+}
+
+function fmt(n) {
+  if (n >= 1e6) return (n/1e6).toPrecision(3) + 'M';
+  if (n >= 1e3) return (n/1e3).toPrecision(3) + 'k';
+  return n.toPrecision(3);
+}
+
+function setBands(n, btn) {
+  numBands = n;
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  buildBandSelectors();
+}
+
+// ── Value → Colors (FIXED) ────────────────────────────────────────────────────
+function calcVTC() {
+  const raw      = parseFloat(document.getElementById('vtc-value').value);
+  const unit     = parseFloat(document.getElementById('vtc-unit').value);
+  const tolName  = document.getElementById('vtc-tol').value;
+  const bandCount = parseInt(document.getElementById('vtc-bands').value);
+  const errEl    = document.getElementById('vtc-error');
+  const output   = document.getElementById('vtc-output');
+  const noResult = document.getElementById('vtc-no-result');
+
+  if (isNaN(raw) || raw <= 0) {
+    output.style.display = 'none';
+    noResult.style.display = '';
+    noResult.textContent = 'Enter a resistance value to see the color bands.';
+    document.getElementById('vtc-band-visuals').innerHTML = '';
+    document.getElementById('vtc-label').textContent = '';
+    errEl.textContent = '';
+    return;
+  }
+
+  const ohms = raw * unit;
+  errEl.textContent = '';
+
+  const result = findBands(ohms, bandCount);
+
+  if (!result) {
+    output.style.display = 'none';
+    noResult.style.display = '';
+    noResult.textContent = '⚠ This value cannot be represented with standard color bands.';
+    document.getElementById('vtc-band-visuals').innerHTML = '';
+    document.getElementById('vtc-label').textContent = '';
+    return;
+  }
+
+  const { bands: resultBands } = result;
+  const tolBand = bandByName(tolName);
+  const allBands = [...resultBands.digits.map(d => d.name), resultBands.mult.name, tolBand.name];
+
+  output.style.display = '';
+  noResult.style.display = 'none';
+
+  const labels = bandCount === 4
+    ? ['1st Digit','2nd Digit','Multiplier','Tolerance']
+    : ['1st Digit','2nd Digit','3rd Digit','Multiplier','Tolerance'];
+
+  const chipsEl = document.getElementById('vtc-chips');
+  chipsEl.innerHTML = '';
+  allBands.forEach((name, i) => {
+    const b = bandByName(name);
+    const chip = document.createElement('div');
+    chip.className = 'band-chip';
+
+    const sw = document.createElement('div');
+    sw.className = 'chip-swatch';
+    sw.style.background = b.hex;
+    if (b.name === 'None') sw.style.border = '2px dashed #444';
+
+    const nm = document.createElement('div');
+    nm.className = 'chip-name';
+    nm.innerHTML = `<span style="color:var(--muted);font-size:0.6rem">${labels[i]}</span><br>${name}`;
+
+    chip.appendChild(sw);
+    chip.appendChild(nm);
+    chipsEl.appendChild(chip);
+  });
+
+  const fmtOhms = fmt(ohms);
+  document.getElementById('vtc-result-text').textContent = `${fmtOhms}Ω  ${tolBand.tol}`;
+  renderBandsSVG('vtc-band-visuals', allBands.map(n => n.toLowerCase()));
+  document.getElementById('vtc-label').textContent = `${fmtOhms}Ω  ${tolBand.tol}`;
+}
+
+// ── FIXED findBands ───────────────────────────────────────────────────────────
+// Bug was: using Math.round() on individual digits caused rounding errors.
+// Fix: round the full base value first to eliminate float drift, then extract
+// each digit cleanly with Math.floor + modulo integer math.
+function findBands(ohms, numBands) {
+  const sigFigs   = numBands - 2; // 4-band → 2 sig figs, 5-band → 3 sig figs
+  const digitBands = BANDS.filter(b => b.digit !== null);
+  const multBands  = BANDS.filter(b => b.mult !== null && b.mult > 0);
+
+  // Sort multipliers from largest to smallest so we find the most natural fit first
+  const sortedMults = [...multBands].sort((a, b) => b.mult - a.mult);
+
+  for (const multBand of sortedMults) {
+    // Divide and round to nearest integer to remove floating-point noise
+    const base = Math.round(ohms / multBand.mult);
+
+    if (sigFigs === 2) {
+      // base must be 10–99
+      if (base >= 10 && base <= 99) {
+        const d1 = Math.floor(base / 10);
+        const d2 = base % 10;
+        const b1 = digitBands.find(b => b.digit === d1);
+        const b2 = digitBands.find(b => b.digit === d2);
+        if (b1 && b2) return { bands: { digits: [b1, b2], mult: multBand } };
+      }
+    } else {
+      // base must be 100–999
+      if (base >= 100 && base <= 999) {
+        const d1 = Math.floor(base / 100);
+        const d2 = Math.floor((base % 100) / 10);
+        const d3 = base % 10;
+        const b1 = digitBands.find(b => b.digit === d1);
+        const b2 = digitBands.find(b => b.digit === d2);
+        const b3 = digitBands.find(b => b.digit === d3);
+        if (b1 && b2 && b3) return { bands: { digits: [b1, b2, b3], mult: multBand } };
+      }
+    }
+  }
+  return null;
+}
+
+// ── Tab switch ────────────────────────────────────────────────────────────────
+function switchTab(tab, event) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ── Reference table ───────────────────────────────────────────────────────────
+function buildRefTable() {
+  const tbody = document.getElementById('ref-table-body');
+  const fmtMult = (m) => {
+    if (m === null) return '—';
+    if (m >= 1e9)  return '× 1G';
+    if (m >= 1e8)  return '× 100M';
+    if (m >= 1e7)  return '× 10M';
+    if (m >= 1e6)  return '× 1M';
+    if (m >= 1e5)  return '× 100k';
+    if (m >= 1e4)  return '× 10k';
+    if (m >= 1e3)  return '× 1k';
+    if (m >= 100)  return '× 100';
+    if (m >= 10)   return '× 10';
+    if (m >= 1)    return '× 1';
+    if (m === 0.1) return '× 0.1';
+    if (m === 0.01)return '× 0.01';
+    return '× ' + m;
+  };
+  BANDS.forEach(b => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <div class="swatch-cell">
+          <div class="swatch-dot" style="background:${b.hex === 'transparent' ? 'rgba(255,255,255,0.05)' : b.hex};${b.name==='None'?'border:1.5px dashed #444;':''}"></div>
+          <span>${b.name}</span>
+        </div>
+      </td>
+      <td style="font-family:'Space Mono',monospace">${b.digit !== null ? b.digit : '—'}</td>
+      <td style="font-family:'Space Mono',monospace">${fmtMult(b.mult)}</td>
+      <td style="color:var(--accent2);font-family:'Space Mono',monospace">${b.tol || '—'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+buildRefTable();
+buildBandSelectors();
+calcVTC();
+</script>
+</body>
+</html>
